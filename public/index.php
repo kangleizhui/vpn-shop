@@ -26,7 +26,10 @@ function page_head(string $title): void {
     echo '</head><body>';
 }
 function nav_links(): array {
-    $j = json_decode((string)setting('nav_links', ''), true);
+    $raw = trim((string)setting('nav_links', ''));
+    // 从没配置过：默认给一条站内教程入口；后台删空保存后为 []，不再出现
+    if ($raw === '') return [['title' => '使用教程', 'url' => '/tutorial']];
+    $j = json_decode($raw, true);
     if (!is_array($j)) return [];
     $out = [];
     foreach ($j as $it) {
@@ -38,6 +41,12 @@ function nav_links(): array {
         $out[] = ['title' => $t, 'url' => $u];
     }
     return $out;
+}
+function tut_dl_local(string $file): bool {
+    return is_file(__DIR__ . '/downloads/' . $file);
+}
+function tut_dl(string $file, string $fallback): string {
+    return tut_dl_local($file) ? '/downloads/' . $file : $fallback;
 }
 function mock_pay_box(string $orderNo): void {
     echo '<div class="paygroup"><div class="paygrouptitle">测试</div>';
@@ -224,7 +233,8 @@ if ($path === '/') {
         echo '<section class="steps"><h2>购买流程</h2><div class="grid3">';
         echo '<div><b>1</b><h4>选择套餐与地区</h4><p>月付 / 季付 / 年付，选你想要的节点地区。</p></div>';
         echo '<div><b>2</b><h4>扫码支付</h4><p>支付宝 / 微信，支付后自动开通。</p></div>';
-        echo '<div><b>3</b><h4>导入使用</h4><p>复制订阅链接到客户端，一键更新节点。</p></div>';
+        echo '<div><b>3</b><h4>导入使用</h4><p>复制订阅链接到客户端，一键更新节点。</p>'
+           . '<a class="btn ghost sm step-link" href="/tutorial">查看使用教程 →</a></div>';
         echo '</div></section>';
     });
 }
@@ -2281,6 +2291,80 @@ elseif (preg_match('#^/admin/order/(\d+)$#', $path, $m)) {
     redirect('/admin/orders' . ($back !== '' ? '?' . $back : ''));
 }
 
+elseif ($path === '/tutorial') {
+    page('使用教程', function () {
+        echo '<section class="hero" style="padding-bottom:4px"><h1>使用教程</h1>';
+        echo '<p class="sub">三步搞定：下载客户端 → 导入订阅 → 一键连接</p></section>';
+
+        $dlWin  = tut_dl('Hiddify-Windows-Setup-x64.exe', 'https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Windows-Setup-x64.exe');
+        $dlApk  = tut_dl('Hiddify-Android-universal.apk', 'https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-Android-universal.apk');
+        $dlMac  = tut_dl('Hiddify-MacOS.dmg', 'https://github.com/hiddify/hiddify-app/releases/latest/download/Hiddify-MacOS.dmg');
+        $local  = tut_dl_local('Hiddify-Windows-Setup-x64.exe');
+        echo '<section class="panel" style="margin-top:26px">';
+        echo '<h2 class="tut-h2"><span class="num">1</span> 下载客户端</h2>';
+        echo '<p class="muted small" style="margin:6px 0 0">选择你正在使用的设备下载安装，装好后看第 3 步导入订阅。</p>';
+        echo '<div class="tutdl">';
+        echo '<div class="dlcard"><div class="os">🪟 Windows</div><div class="meta">安装版 · x64 · 约 49 MB</div>'
+           . '<a class="btn" href="' . e($dlWin) . '"' . ($local ? ' download' : ' target="_blank" rel="noopener"') . '>下载 Windows 版</a></div>';
+        echo '<div class="dlcard"><div class="os">🤖 Android</div><div class="meta">通用版 · Android 7.0+ · 约 180 MB</div>'
+           . '<a class="btn" href="' . e($dlApk) . '"' . ($local ? ' download' : ' target="_blank" rel="noopener"') . '>下载安卓版</a></div>';
+        echo '<div class="dlcard"><div class="os">🍎 macOS</div><div class="meta">DMG · Intel / Apple 芯片 · 约 120 MB</div>'
+           . '<a class="btn" href="' . e($dlMac) . '"' . ($local ? ' download' : ' target="_blank" rel="noopener"') . '>下载 Mac 版</a></div>';
+        echo '<div class="dlcard"><div class="os">📱 iPhone / iPad</div><div class="meta">App Store · 需要 iOS 15 或更高</div>'
+           . '<a class="btn" href="https://apps.apple.com/us/app/hiddify-proxy-vpn/id6596777532" target="_blank" rel="noopener">前往 App Store</a></div>';
+        echo '</div></section>';
+
+        echo '<section class="panel" style="margin-top:18px">';
+        echo '<h2 class="tut-h2"><span class="num">2</span> 拿到你的订阅链接</h2>';
+        echo '<p>付款成功后，订阅链接会自动发到你下单时填写的邮箱，点开邮件里的链接即可复制。</p>';
+        echo '<p>忘了也没关系，点这里随时查：<a class="btn ghost sm" href="/query" style="margin-left:6px">我的订阅</a></p>';
+        echo '<p class="muted small">订阅链接相当于你的账号密码，不要发给别人，泄露了请联系客服重置。</p>';
+        echo '</section>';
+
+        echo '<section class="panel" style="margin-top:18px">';
+        echo '<h2 class="tut-h2"><span class="num">3</span> 导入订阅</h2>';
+
+        echo '<div class="tut-os">Windows</div><ol class="tut-ol">';
+        echo '<li>双击安装包，按提示完成安装，打开 Hiddify。</li>';
+        echo '<li>点左上角的 <b>+</b>，选择「从剪贴板添加」。</li>';
+        echo '<li>粘贴订阅链接，点「添加 / 保存」。</li></ol>';
+
+        echo '<div class="tut-os">macOS</div><ol class="tut-ol">';
+        echo '<li>打开下载的 DMG，把 Hiddify 图标拖进「应用程序」文件夹。</li>';
+        echo '<li>第一次打开如果提示「无法验证开发者」，在应用上点右键 → 打开 → 再点「打开」。</li>';
+        echo '<li>点左上角的 <b>+</b> →「从剪贴板添加」，粘贴订阅链接后保存。</li></ol>';
+
+        echo '<div class="tut-os">Android</div><ol class="tut-ol">';
+        echo '<li>点上面的「下载安卓版」，安装时如果提示「未知来源」，允许本次安装即可。</li>';
+        echo '<li>打开 App，点右下角的 <b>+</b> →「从剪贴板导入」。</li>';
+        echo '<li>粘贴订阅链接，点保存，配置会出现在首页列表。</li></ol>';
+
+        echo '<div class="tut-os">iPhone / iPad</div><ol class="tut-ol">';
+        echo '<li>点「前往 App Store」，搜索 <b>Hiddify</b> 下载安装（需要 iOS 15 或更高）。中国区商店搜不到的话，换美区 / 港区 Apple ID 登录后再搜。</li>';
+        echo '<li>打开 App，点右上角或列表下方的 <b>+</b> →「从剪贴板添加」，粘贴订阅链接后保存。</li>';
+        echo '<li>点连接时系统会弹出「Hiddify 想要添加 VPN 配置」，点「允许」，验证 Face ID 或锁屏密码即可。</li></ol>';
+        echo '</section>';
+
+        echo '<section class="panel" style="margin-top:18px">';
+        echo '<h2 class="tut-h2"><span class="num">4</span> 选择节点并连接</h2><ol class="tut-ol">';
+        echo '<li>在列表里挑一个延迟低的节点（点节点右边的闪电图标可以测速，数字越小越快）。</li>';
+        echo '<li>点中间的圆形大按钮开始连接，第一次会弹出「VPN 连接请求」，点「允许 / 确定」。</li>';
+        echo '<li>按钮变成已连接状态后，打开浏览器试试能不能访问 Google、YouTube。</li></ol>';
+        echo '<p class="muted small">电脑端建议开启「系统代理 / TUN 模式」，手机端直接用即可。</p>';
+        echo '</section>';
+
+        echo '<section class="panel tut-faq" style="margin-top:18px">';
+        echo '<h2>常见问题</h2>';
+        echo '<details><summary>连不上或一直转圈？</summary><p>先换一个节点再试；确认订阅还有流量、没有到期；公司或学校网络可能封锁，换手机热点试试。</p></details>';
+        echo '<details><summary>换了新节点，列表没更新？</summary><p>在首页下拉刷新，或点配置右边的刷新按钮重新拉取订阅。</p></details>';
+        echo '<details><summary>一个订阅能同时几台设备？</summary><p>以你购买的套餐说明为准。同一时间设备过多可能触发限速。</p></details>';
+        echo '<details><summary>速度慢怎么办？</summary><p>优先选延迟低的节点；晚高峰可以多试几个地区；下载大文件建议用电脑端。</p></details>';
+        echo '<details><summary>订阅链接能发朋友吗？</summary><p>不建议。链接就是账号凭证，发给别人会占用你的流量，也可能导致账号被封。</p></details>';
+        echo '</section>';
+
+        echo '<p style="text-align:center;margin:28px 0 8px"><a class="btn" href="/">返回首页选购套餐</a></p>';
+    });
+}
 else {
     http_response_code(404);
     page('404', function () { echo '<div class="panel"><h2>页面不存在</h2><p><a href="/">返回首页</a></p></div>'; });
